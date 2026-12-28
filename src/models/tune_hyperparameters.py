@@ -1,3 +1,5 @@
+"""Tuning siêu tham số cho GradientBoostingRegressor bằng RandomizedSearchCV."""
+
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.impute import SimpleImputer
@@ -5,8 +7,11 @@ from sklearn.model_selection import KFold, RandomizedSearchCV
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+from src.config import RANDOM_STATE
+
 
 def build_pipeline(X_train) -> Pipeline:
+    """Tự động phát hiện cột số / phân loại và dựng pipeline tiền xử lý."""
     numeric_cols = X_train.select_dtypes(include=["number"]).columns.tolist()
     categorical_cols = X_train.select_dtypes(exclude=["number"]).columns.tolist()
 
@@ -16,7 +21,6 @@ def build_pipeline(X_train) -> Pipeline:
             ("scaler", StandardScaler()),
         ]
     )
-
     categorical_transformer = Pipeline(
         steps=[
             ("imputer", SimpleImputer(strategy="most_frequent")),
@@ -34,7 +38,7 @@ def build_pipeline(X_train) -> Pipeline:
     return Pipeline(
         steps=[
             ("preprocessor", preprocessor),
-            ("model", GradientBoostingRegressor(random_state=42)),
+            ("model", GradientBoostingRegressor(random_state=RANDOM_STATE)),
         ]
     )
 
@@ -45,10 +49,11 @@ def tune_hyperparameters(
     pipeline: Pipeline | None = None,
     cv_splits: int = 5,
 ) -> RandomizedSearchCV:
+    """Tìm bộ tham số tốt nhất theo RMSE trên CV."""
     if pipeline is None:
         pipeline = build_pipeline(X_train)
 
-    cv = KFold(n_splits=cv_splits, shuffle=True, random_state=42)
+    cv = KFold(n_splits=cv_splits, shuffle=True, random_state=RANDOM_STATE)
     param_distributions = {
         "model__n_estimators": [120, 180, 240],
         "model__learning_rate": [0.03, 0.05, 0.08],
@@ -58,13 +63,13 @@ def tune_hyperparameters(
     }
 
     search = RandomizedSearchCV(
-        estimator=pipeline,  # Pipeline gồm bước tiền xử lý + GradientBoostingRegressor(random_state=42)
+        estimator=pipeline,
         param_distributions=param_distributions,
         n_iter=12,
         scoring="neg_root_mean_squared_error",
         cv=cv,
-        random_state=42,
-        n_jobs=-1,
+        random_state=RANDOM_STATE,
+        n_jobs=2,
     )
     search.fit(X_train, y_train)
     return search
